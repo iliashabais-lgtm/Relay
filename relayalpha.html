@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Relay</title>
+  <link rel="icon" type="image/png" href="file:///C:/Users/habil/Downloads/ChatGPT_Image_19_sept._2025__15_31_20-removebg-preview.png">
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* ========== Styles (compact, responsive) ========== */
+    :root{
+      --bg:#f3f4f6; --card:#fff; --accent:#16a085; --muted:#6b7280;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:#111}
+    /* auth container */
+    #auth-section{display:flex;align-items:center;justify-content:center;height:100vh}
+    .auth-card{width:360px;background:var(--card);padding:22px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08)}
+    .auth-form{display:none}
+    .auth-form.active{display:block}
+    .auth-form img{display:block;margin:0 auto 8px;max-width:160px}
+    .auth-form h2{text-align:center;margin:6px 0 12px}
+    .auth-form input{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #e6eef6;box-sizing:border-box}
+    .auth-form button{width:100%;padding:10px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer}
+    .auth-form .link{text-align:center;margin-top:8px;color:var(--muted);font-size:14px}
+    .auth-form a{color:#0b6eff;text-decoration:none}
+
+    /* app layout */
+    #app-section{display:none;height:100vh}
+    .app-container{display:flex;height:100%}
+    .sidebar{width:300px;background:#0f1724;color:#fff;padding:18px;box-sizing:border-box;display:flex;flex-direction:column}
+    .logo img{max-width:140px;display:block;margin:0 auto 12px}
+    .search-friend{margin-bottom:12px}
+    .search-row{display:flex;gap:8px}
+    .search-row input{flex:1;padding:8px;border-radius:6px;border:none}
+    .search-row button{padding:8px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer}
+
+    #friends-list{list-style:none;padding:0;margin:8px 0;flex:1;overflow:auto}
+    #friends-list li{display:flex;align-items:center;gap:10px;padding:10px;margin:6px 0;background:#121425;border-radius:8px;cursor:pointer}
+    #friends-list img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+
+    .sidebar button{margin-top:8px;padding:10px;border:none;border-radius:6px;background:#1f2937;color:#fff;cursor:pointer}
+    #requests-count{background:#ff3b30;color:#fff;border-radius:999px;padding:2px 8px;margin-left:8px;font-size:12px}
+
+    .chat-section{flex:1;display:flex;flex-direction:column;background:var(--card);margin-left:1px}
+    #chat-title{padding:14px;background:#f1f5f9;text-align:center;font-weight:600;border-bottom:1px solid #e6eef6}
+    #messages{flex:1;padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;background:linear-gradient(#ffffff,#f7f9fb)}
+    .message{padding:10px 12px;border-radius:10px;max-width:75%;word-wrap:break-word;position:relative}
+    .me{background:var(--accent);color:#fff;align-self:flex-end}
+    .other{background:#eef2f5;color:#111;align-self:flex-start}
+    .meta{font-size:12px;opacity:.8;margin-bottom:6px}
+
+    .input-area{display:flex;gap:8px;padding:12px;background:#f6f8fa;border-top:1px solid #e6eef6;align-items:center}
+    #message-input{flex:1;padding:10px;border-radius:8px;border:1px solid #dfe7ef}
+    #send-btn{padding:10px 14px;background:var(--accent);border:none;color:#fff;border-radius:8px;cursor:pointer}
+
+    #profile-modal{display:none;position:fixed;left:50%;top:12%;transform:translateX(-50%);background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:200;width:320px}
+    #notifications{position:fixed;bottom:18px;right:18px;z-index:1000;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+    .notif-box{padding:10px 14px;border-radius:8px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12);opacity:.95}
+    #profile-modal img {
+      max-width: 120px;       /* taille maximale contrôlée */
+      max-height: 120px;
+      width: auto;
+      height: auto;
+      border-radius: 50%;     /* garde la forme circulaire */
+      object-fit: cover;
+      display: block;
+      margin: 0 auto 10px;
+    }
+
+    @media (max-width:800px){.sidebar{width:220px}}
+    @media (max-width:600px){.app-container{flex-direction:column}.sidebar{order:2;width:100%}.chat-section{order:1;height:60vh}}
+  </style>
+</head>
+<body>
+  <!-- AUTH -->
+  <div id="auth-section">
+    <div class="auth-card">
+      <div id="login-form" class="auth-form active">
+        <img src="file:///C:/Users/habil/Downloads/ChatGPT_Image_19_sept._2025__15_28_16-removebg-preview.png" alt="Relay logo">
+        <h2>Connexion</h2>
+        <input type="email" id="login-email" placeholder="Adresse e-mail" required>
+        <input type="password" id="login-password" placeholder="Mot de passe" required>
+        <button id="login-btn">Se connecter</button>
+        <p class="link">Pas de compte ? <a href="#" id="go-signup">S'inscrire</a></p>
+        <p class="link"><a href="#" id="go-forgot">Mot de passe oublié ?</a></p>
+      </div>
+
+      <div id="signup-form" class="auth-form">
+        <img src="file:///C:/Users/habil/Downloads/ChatGPT_Image_19_sept._2025__15_28_16-removebg-preview.png" alt="Relay logo">
+        <h2>Inscription</h2>
+        <input type="text" id="signup-username" placeholder="Nom d’utilisateur" required>
+        <input type="email" id="signup-email" placeholder="Adresse e-mail" required>
+        <input type="password" id="signup-password" placeholder="Mot de passe" required>
+        <button id="signup-btn">S’inscrire</button>
+        <p class="link">Déjà un compte ? <a href="#" id="go-login">Se connecter</a></p>
+      </div>
+
+      <div id="forgot-form" class="auth-form">
+        <img src="file:///C:/Users/habil/Downloads/ChatGPT_Image_19_sept._2025__15_28_16-removebg-preview.png" alt="Relay logo">
+        <h2>Mot de passe oublié</h2>
+        <center><p>(Voir les spams)</p></center>
+        <input type="email" id="forgot-email" placeholder="Votre adresse e-mail" required>
+        <button id="forgot-btn">Réinitialiser le mot de passe</button>
+        <p class="link"><a href="#" id="back-login">← Retour à la connexion</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app-section">
+    <div class="app-container">
+      <div class="sidebar">
+        <div class="logo"><img src="file:///C:/Users/habil/Downloads/ChatGPT_Image_19_sept._2025__15_31_20-removebg-preview.png" alt="logo"></div>
+        <div class="search-friend">
+          <div class="search-row">
+            <input id="add-friend-username" type="text" placeholder="Rechercher un ami..." autocomplete="off">
+            <button id="add-friend-btn">+</button>
+          </div>
+          <div id="suggestions"><div class="list"></div></div>
+        </div>
+
+        <button id="requests-btn">Demandes d'amis <span id="requests-count">0</span></button>
+        <div id="requests-list" style="display:none;background:#fff;color:#000;border-radius:6px;padding:8px;max-height:220px;overflow:auto;margin-top:8px"></div>
+
+        <h3 style="margin:10px 0 4px 0;">Mes Amis</h3>
+        <ul id="friends-list"></ul>
+
+        <button id="public-chat-btn">Chat Public <span id="public-notif" style="display:none;margin-left:8px;background:#ff3b30;color:#fff;border-radius:999px;padding:2px 6px;">!</span></button>
+        <button id="account-btn">Mon Compte</button>
+        <button id="logout-btn">Se déconnecter</button>
+
+        <div id="account-section" style="display:none;margin-top:12px;color:#fff;">
+          <h4>Mon Profil</h4>
+          <img id="account-photo" src="https://via.placeholder.com/80?text=User" style="width:80px;height:80px;border-radius:50%;margin-bottom:8px;">
+          <input id="upload-photo" type="file" accept="image/*">
+          <input id="account-bio" type="text" placeholder="Ta bio...">
+          <select id="account-pronouns">
+            <option value="Il/Lui">Il / Lui</option>
+            <option value="Elle/La">Elle / La</option>
+            <option value="Autres">Autres</option>
+          </select>
+          <button id="save-account-btn">Sauvegarder</button>
+        </div>
+      </div>
+
+      <div class="chat-section">
+        <div id="chat-title">Chat Public</div>
+        <div id="messages"></div>
+        <div class="input-area">
+          <input id="message-input" type="text" placeholder="Écrire un message...">
+          <input id="file-input" type="file">
+          <button id="send-btn">Envoyer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- profile modal -->
+  <div id="profile-modal">
+    <img id="profile-photo" src="https://via.placeholder.com/100?text=User" alt="photo" style="display:block;margin:0 auto 8px;border-radius:50%">
+    <h3 id="profile-username" style="text-align:center">Utilisateur</h3>
+    <div style="margin:6px 0;text-align:center;"><span id="online-dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:gray;margin-right:6px"></span><span id="profile-online">Hors ligne</span></div>
+    <p id="profile-pronouns" style="text-align:center"></p>
+    <p id="profile-bio" style="text-align:center"></p>
+    <div style="text-align:center;margin-top:8px;">
+      <button id="open-private-chat-btn">Message privé</button>
+      <button id="close-profile-btn">Fermer</button>
+    </div>
+  </div>
+
+  <div id="notifications"></div>
+
+  <!-- ========== Script (module) ========== -->
+  <script type="module">
+    // ---------------- Firebase v9 imports (modular) ----------------
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendPasswordResetEmail,
+      onAuthStateChanged,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, query, where, getDocs, onSnapshot,
+      orderBy, serverTimestamp, arrayUnion, arrayRemove, deleteDoc, limit
+    } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+    // ------------- Config (remplace par tes valeurs si besoin) -------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyAWWbJfGPf8B0WWdFoTETeUrMY3wUjDt7I",
+      authDomain: "relaybeta-608cf.firebaseapp.com",
+      projectId: "relaybeta-608cf",
+      storageBucket: "relaybeta-608cf.firebasestorage.app",
+      messagingSenderId: "209672163046",
+      appId: "1:209672163046:web:7052951391ef107380b527"
+    };
+    const CLOUD_NAME = "dxjsxgz1o";
+    const UPLOAD_PRESET = "ml_default";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // ---------------- DOM refs ----------------
+    const authSection = document.getElementById("auth-section");
+    const appSection = document.getElementById("app-section");
+
+    const loginBtn = document.getElementById("login-btn");
+    const signupBtn = document.getElementById("signup-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const publicChatBtn = document.getElementById("public-chat-btn");
+    const accountBtn = document.getElementById("account-btn");
+
+    const addFriendBtn = document.getElementById("add-friend-btn");
+    const addFriendUsername = document.getElementById("add-friend-username");
+
+    const requestsBtn = document.getElementById("requests-btn");
+    const requestsCount = document.getElementById("requests-count");
+    const requestsList = document.getElementById("requests-list");
+
+    const friendsList = document.getElementById("friends-list");
+
+    const messagesDiv = document.getElementById("messages");
+    const messageInput = document.getElementById("message-input");
+    const fileInput = document.getElementById("file-input");
+    const sendBtn = document.getElementById("send-btn");
+    const chatTitle = document.getElementById("chat-title");
+
+    const accountSection = document.getElementById("account-section");
+    const saveAccountBtn = document.getElementById("save-account-btn");
+    const accountPhoto = document.getElementById("account-photo");
+    const uploadPhoto = document.getElementById("upload-photo");
+    const accountBio = document.getElementById("account-bio");
+    const accountPronouns = document.getElementById("account-pronouns");
+
+    const profileModal = document.getElementById("profile-modal");
+    const profilePhoto = document.getElementById("profile-photo");
+    const profileUsername = document.getElementById("profile-username");
+    const profileBio = document.getElementById("profile-bio");
+    const profilePronouns = document.getElementById("profile-pronouns");
+    const profileOnline = document.getElementById("profile-online");
+    const onlineDot = document.getElementById("online-dot");
+    const openPrivateChatBtn = document.getElementById("open-private-chat-btn");
+    const closeProfileBtn = document.getElementById("close-profile-btn");
+
+    const notificationsContainer = document.getElementById("notifications");
+    const publicNotifDot = document.getElementById("public-notif");
+
+    const loginForm = document.getElementById("login-form");
+    const signupForm = document.getElementById("signup-form");
+    const forgotForm = document.getElementById("forgot-form");
+    const goSignup = document.getElementById("go-signup");
+    const goLogin = document.getElementById("go-login");
+    const goForgot = document.getElementById("go-forgot");
+    const backLogin = document.getElementById("back-login");
+    const forgotBtn = document.getElementById("forgot-btn");
+
+    // ---------------- state ----------------
+    let unsubMessages = null;
+    let currentChat = "public";
+    let currentPrivateFriend = null;
+    let selectedProfileId = null;
+    let currentUser = null;
+    let friendRequestsUnsub = null;
+    let publicUnreadUnsub = null;
+
+    // ---------------- helpers ----------------
+    function showTransientNotification(text, color = "#1976d2", ttl = 3000){
+      const n = document.createElement("div");
+      n.className = "notif-box";
+      n.style.background = color;
+      n.textContent = text;
+      notificationsContainer.appendChild(n);
+      setTimeout(()=>{ n.style.opacity = "0"; setTimeout(()=>n.remove(),300); }, ttl);
+      return n;
+    }
+
+    async function uploadToCloudinary(file){
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("upload_preset", UPLOAD_PRESET);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`, { method: "POST", body: fd });
+      const json = await res.json();
+      if (!json || !json.secure_url) throw new Error(json?.error?.message || "Upload failed");
+      return { url: json.secure_url, resource_type: json.resource_type || (file.type.startsWith("image/") ? "image" : "raw") };
+    }
+
+    function genId(){ if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); return Date.now().toString(36)+Math.random().toString(36).slice(2,9); }
+
+    function readableTime(ts){
+      if(!ts) return "";
+      try{
+        // Firestore Timestamp has toDate(), also accept {seconds} or plain number
+        if (ts.toDate) return ts.toDate().toLocaleString();
+        if (ts.seconds) return new Date(ts.seconds*1000).toLocaleString();
+        if (typeof ts === "number") return new Date(ts).toLocaleString();
+        return new Date(ts).toLocaleString();
+      } catch { return ""; }
+    }
+
+    // safe friend add / remove (fallback if updateDoc fails)
+    async function safeAddFriend(uid, friendId){
+      const ref = doc(db,"users",uid);
+      try { await updateDoc(ref, { friends: arrayUnion(friendId) }); }
+      catch(e){
+        const snap = await getDoc(ref);
+        const friends = snap.exists() ? (snap.data().friends || []) : [];
+        if (!friends.includes(friendId)) friends.push(friendId);
+        await setDoc(ref, { friends }, { merge:true });
+      }
+    }
+    async function safeRemoveFriend(uid, friendId){
+      const ref = doc(db,"users",uid);
+      try { await updateDoc(ref, { friends: arrayRemove(friendId) }); }
+      catch(e){
+        const snap = await getDoc(ref);
+        const friends = snap.exists() ? (snap.data().friends || []) : [];
+        const updated = friends.filter(f=>f!==friendId);
+        await setDoc(ref, { friends: updated }, { merge:true });
+      }
+    }
+
+    // ---------------- AUTH actions ----------------
+    // switch forms
+    function showForm(formEl){
+      [loginForm, signupForm, forgotForm].forEach(f=>f.classList.remove("active"));
+      formEl.classList.add("active");
+    }
+
+    if (goSignup) goSignup.onclick = (e)=>{ e.preventDefault(); showForm(signupForm); };
+    if (goLogin) goLogin.onclick = (e)=>{ e.preventDefault(); showForm(loginForm); };
+    if (goForgot) goForgot.onclick = (e)=>{ e.preventDefault(); showForm(forgotForm); };
+    if (backLogin) backLogin.onclick = (e)=>{ e.preventDefault(); showForm(loginForm); };
+
+    // signup
+    if (signupBtn){
+      signupBtn.addEventListener("click", async ()=>{
+        const username = document.getElementById("signup-username").value.trim();
+        const email = document.getElementById("signup-email").value.trim();
+        const password = document.getElementById("signup-password").value;
+        if(!username||!email||!password) return alert("Tous les champs sont obligatoires !");
+        try{
+          const cred = await createUserWithEmailAndPassword(auth,email,password);
+          const userCredential = await signInWithEmailAndPassword(auth, email, password);
+              if (!userCredential.user.emailVerified) {
+              alert("Ton adresse e-mail n’est pas encore vérifiée. Vérifie ta boîte mail !");
+              await signOut(auth);
+              return;
+          }
+          await updateProfile(cred.user, { displayName: username }).catch(()=>{});
+          await setDoc(doc(db,"users",cred.user.uid), {
+            username, email, friends: [], bio:"", pronouns:"", photoURL:"", online:true, lastSeen: serverTimestamp(), lastSeenPublic: Date.now()
+          });
+          alert("Compte créé, connecte-toi.");
+          showForm(loginForm);
+        } catch(err){ console.error(err); alert(err.message || "Erreur création compte"); }
+      });
+    }
+
+    // login
+    if (loginBtn){
+      loginBtn.addEventListener("click", async ()=>{
+        const email = document.getElementById("login-email").value.trim();
+        const password = document.getElementById("login-password").value;
+        if(!email||!password) return alert("Email et mot de passe requis");
+
+        try{
+          const userCredential = await signInWithEmailAndPassword(auth,email,password);
+          const user = userCredential.user;
+
+          // ✅ Vérification si l'adresse e-mail est confirmée
+          if (!user.emailVerified) {
+            alert("Ton adresse e-mail n’est pas encore vérifiée. Vérifie ta boîte mail avant de te connecter.");
+            await signOut(auth); // on déconnecte immédiatement
+            return;
+          }
+
+          // Si e-mail vérifié, la session continue normalement
+          console.log("Connexion réussie :", user.email);
+
+        } catch(err){
+          console.error(err);
+          alert(err.message || "Erreur connexion");
+        }
+       });
+     }
+
+
+
+    // forgot
+    if (forgotBtn){
+      forgotBtn.addEventListener("click", async ()=>{
+        const email = document.getElementById("forgot-email").value.trim();
+        if(!email) return alert("Renseigne ton email");
+        try{ await sendPasswordResetEmail(auth,email); alert("Email de réinitialisation envoyé"); showForm(loginForm); }
+        catch(err){ console.error(err); alert(err.message || "Erreur envoi email"); }
+      });
+    }
+
+    logoutBtn.addEventListener("click", async ()=>{
+      try{
+        if (unsubMessages){ unsubMessages(); unsubMessages = null; }
+        if (currentUser) await updateDoc(doc(db,"users",currentUser.uid), { online:false, lastSeen: serverTimestamp() }).catch(()=>{});
+      } catch(e){}
+      await signOut(auth);
+    });
+
+    window.addEventListener("beforeunload", async ()=>{
+      if (currentUser) { try{ await updateDoc(doc(db,"users",currentUser.uid), { online:false, lastSeen: serverTimestamp() }).catch(()=>{}); } catch(e){} }
+    });
+
+    // ---------------- onAuthStateChanged ----------------
+    onAuthStateChanged(auth, async (user)=>{
+      if(user){
+        currentUser = user;
+        authSection.style.display = "none";
+        appSection.style.display = "block";
+        try{ await updateDoc(doc(db,"users",user.uid), { online:true, lastSeen: serverTimestamp() }).catch(()=>{}); } catch(e){}
+        await loadAccountInfo(user.uid);
+        listenFriendRequests();
+        await loadFriends();
+        openPublicChat();
+        startListenPublicUnread();
+      } else {
+        currentUser = null;
+        authSection.style.display = "flex";
+        appSection.style.display = "none";
+        if(friendRequestsUnsub){ friendRequestsUnsub(); friendRequestsUnsub=null; }
+        if(publicUnreadUnsub){ publicUnreadUnsub(); publicUnreadUnsub=null; }
+        if(unsubMessages){ unsubMessages(); unsubMessages=null; }
+      }
+    });
+
+    // ---------------- Account ----------------
+    accountBtn.addEventListener("click", ()=>{ accountSection.style.display = accountSection.style.display === "block" ? "none" : "block"; });
+
+    async function loadAccountInfo(uid){
+      try{
+        const snap = await getDoc(doc(db,"users",uid));
+        if(!snap.exists()) return;
+        const d = snap.data();
+        accountPhoto.src = d.photoURL || "https://via.placeholder.com/80?text=User";
+        accountBio.value = d.bio || "";
+        accountPronouns.value = d.pronouns || "";
+      } catch(err){ console.error(err); }
+    }
+
+    saveAccountBtn.addEventListener("click", async ()=>{
+      if(!currentUser) return alert("Connecte-toi !");
+      const bio = accountBio.value.trim();
+      const pronouns = accountPronouns.value || "";
+      const file = uploadPhoto.files[0];
+      const payload = { bio, pronouns };
+      try{
+        if (file){
+          try{
+            const up = await uploadToCloudinary(file);
+            payload.photoURL = up.url;
+          } catch(uploadErr){
+            alert("Upload photo échoué : " + (uploadErr.message || uploadErr));
+            console.error("Cloudinary error:", uploadErr);
+          }
+        }
+        await setDoc(doc(db,"users",currentUser.uid), payload, { merge:true });
+        if (payload.photoURL) accountPhoto.src = payload.photoURL;
+        showTransientNotification("Profil mis à jour","#16a085",2500);
+      } catch(err){ console.error(err); alert("Erreur sauvegarde profil"); }
+    });
+
+    // ---------------- Friend requests ----------------
+    addFriendBtn.addEventListener("click", async ()=>{
+      const username = addFriendUsername.value.trim();
+      if(!username || !currentUser) return;
+      try{
+        // recherche simple côté client (pour démo) : récupérer tous les utilisateurs et filtrer
+        const snap = await getDocs(collection(db,"users"));
+        const foundDoc = snap.docs.find(d => (d.data().username || "").toLowerCase() === username.toLowerCase());
+        if(!foundDoc) return alert("Utilisateur introuvable");
+        const friendId = foundDoc.id;
+        if (friendId === currentUser.uid) return alert("Tu ne peux pas t'ajouter toi-même");
+        const meSnap = await getDoc(doc(db,"users",currentUser.uid));
+        const myFriends = meSnap.exists()? meSnap.data().friends || [] : [];
+        if (myFriends.includes(friendId)) return alert("Vous êtes déjà amis");
+
+        // vérifier demandes existantes
+        const reqQ = query(collection(db,"friendRequests"), where("from","==",currentUser.uid), where("to","==",friendId), where("status","==","pending"));
+        const reqSnap = await getDocs(reqQ);
+        if (!reqSnap.empty) return alert("Tu as déjà envoyé une demande à cet utilisateur");
+
+        // vérifier demande inverse
+        const reverseQ = query(collection(db,"friendRequests"), where("from","==",friendId), where("to","==",currentUser.uid), where("status","==","pending"));
+        const reverseSnap = await getDocs(reverseQ);
+        if (!reverseSnap.empty) {
+          const existing = reverseSnap.docs[0];
+          await safeAddFriend(currentUser.uid, friendId);
+          await safeAddFriend(friendId, currentUser.uid);
+          await updateDoc(doc(db,"friendRequests", existing.id), { status: "accepted" });
+          showTransientNotification("Demande réciproque acceptée — ami ajouté", "#16a085", 3000);
+          await loadFriends();
+          return;
+        }
+
+        await addDoc(collection(db,"friendRequests"), { from: currentUser.uid, to: friendId, status:"pending", createdAt: serverTimestamp() });
+        addFriendUsername.value = "";
+        showTransientNotification("Demande envoyée", "#16a085", 2500);
+      } catch(err){ console.error(err); alert("Erreur envoi demande"); }
+    });
+
+    function listenFriendRequests(){
+      if(!currentUser) return;
+      if (friendRequestsUnsub){ friendRequestsUnsub(); friendRequestsUnsub=null; }
+      const q = query(collection(db,"friendRequests"), where("to","==",currentUser.uid), where("status","==","pending"));
+      friendRequestsUnsub = onSnapshot(q, async (snap)=>{
+        requestsList.innerHTML = "";
+        let count = 0;
+        for (const docSnap of snap.docs){
+          count++;
+          const req = docSnap.data();
+          const fromSnap = await getDoc(doc(db,"users", req.from));
+          const from = fromSnap.exists() ? fromSnap.data() : { username:"Utilisateur", bio:"" };
+          const div = document.createElement("div");
+          div.style.display="flex";div.style.alignItems="center";div.style.justifyContent="space-between";div.style.padding="8px";div.style.borderBottom="1px solid #eee";
+          const left = document.createElement("div");
+          left.innerHTML = `<strong>${from.username}</strong><div style="font-size:12px;color:#666">${from.bio||""}</div>`;
+          const right = document.createElement("div");
+          const accept = document.createElement("button"); accept.textContent="✅"; accept.style.marginRight="6px";
+          const refuse = document.createElement("button"); refuse.textContent="❌";
+          accept.onclick = async ()=>{
+            try{
+              await safeAddFriend(currentUser.uid, req.from);
+              await safeAddFriend(req.from, currentUser.uid);
+              await updateDoc(doc(db,"friendRequests",docSnap.id), { status:"accepted" });
+              showTransientNotification(`${from.username} ajouté`, "#16a085", 2500);
+              await loadFriends();
+              openPrivateChat(req.from, from.username);
+            } catch(e){ console.error(e); alert("Erreur accepter"); }
+          };
+          refuse.onclick = async ()=>{
+            if(!confirm("Refuser la demande ?")) return;
+            try{ await updateDoc(doc(db,"friendRequests",docSnap.id), { status:"rejected" }); showTransientNotification("Demande refusée","#777",2000); }
+            catch(e){ console.error(e); alert("Erreur refuser"); }
+          };
+          right.appendChild(accept); right.appendChild(refuse);
+          div.appendChild(left); div.appendChild(right);
+          requestsList.appendChild(div);
+        }
+        requestsCount.textContent = count;
+        requestsList.style.display = count ? "block" : "none";
+      });
+    }
+
+    requestsBtn.addEventListener("click", ()=>{ requestsList.style.display = requestsList.style.display === "block" ? "none" : "block"; });
+
+    // ---------------- Friends list ----------------
+    async function loadFriends(){
+      friendsList.innerHTML = "";
+      if(!currentUser) return;
+      try{
+        const snap = await getDoc(doc(db,"users",currentUser.uid));
+        if(!snap.exists()) return;
+        const friends = snap.data().friends || [];
+        for (const fid of friends){
+          try{
+            const fSnap = await getDoc(doc(db,"users",fid));
+            if(!fSnap.exists()) continue;
+            const u = fSnap.data();
+            const li = document.createElement("li");
+            const img = document.createElement("img"); img.src = u.photoURL || "https://via.placeholder.com/40?text=U";
+            const span = document.createElement("div"); span.className="friend-name"; span.textContent = u.username;
+            const removeBtn = document.createElement("button"); removeBtn.className="remove-friend"; removeBtn.innerHTML="❌"; removeBtn.title="Supprimer ami";
+            removeBtn.addEventListener("click", async (e)=>{ e.stopPropagation(); if(!confirm(`Supprimer ${u.username} ?`)) return; await safeRemoveFriend(currentUser.uid, fid); await safeRemoveFriend(fid, currentUser.uid).catch(()=>{}); await loadFriends(); });
+            li.appendChild(img); li.appendChild(span); li.appendChild(removeBtn);
+            li.addEventListener("click", ()=> openProfileModal(fid));
+            friendsList.appendChild(li);
+
+            // listen unread indicator for this friend (best-effort)
+            listenUnreadForChat(fid, li);
+          } catch(e){ console.error(e); }
+        }
+      } catch(e){ console.error(e); }
+    }
+
+    function listenUnreadForChat(friendId, liElement){
+      if(!currentUser) return;
+      const chatId = [currentUser.uid, friendId].sort().join("_");
+      const chatRef = doc(db, "privateChats", chatId);
+      onSnapshot(chatRef, snap=>{
+        if(!snap.exists()){ liElement.querySelector(".notif-dot")?.remove(); return; }
+        const msgs = snap.data().messages || [];
+        const hasUnread = msgs.some(m => Array.isArray(m.unreadFor) && m.unreadFor.includes(currentUser.uid));
+        // show simple inline dot
+        let dot = liElement.querySelector(".notif-dot");
+        if (hasUnread && !dot){
+          dot = document.createElement("span"); dot.className="notif-dot"; dot.textContent="!"; dot.style.background="#ff3b30"; dot.style.color="#fff"; dot.style.borderRadius="999px"; dot.style.padding="2px 6px"; dot.style.marginLeft="8px";
+          liElement.appendChild(dot);
+        } else if (!hasUnread && dot){
+          dot.remove();
+        }
+
+        if (hasUnread && currentChat === "private" && currentPrivateFriend === friendId){
+          const n = showTransientNotification("Nouveau message dans la conversation ouverte", "#1976d2", 3000);
+          setTimeout(()=>{ n.style.opacity="0"; setTimeout(()=>n.remove(),300); markPrivateChatAsRead(friendId).catch(()=>{}); }, 3000);
+        }
+      });
+    }
+
+    // ---------------- Public chat ----------------
+    async function openPublicChat(){
+      if(!currentUser) return alert("Connecte-toi");
+      currentChat = "public";
+      currentPrivateFriend = null;
+      chatTitle.textContent = "Chat Public";
+      if (unsubMessages){ unsubMessages(); unsubMessages = null; }
+      messagesDiv.innerHTML = "";
+
+      try{ await updateDoc(doc(db,"users",currentUser.uid), { lastSeenPublic: Date.now() }).catch(()=>{}); } catch(e){}
+      const q = query(collection(db,"messages"), orderBy("timestamp"));
+      unsubMessages = onSnapshot(q, snap=>{
+        messagesDiv.innerHTML = "";
+        snap.forEach(docSnap => renderPublicMessage(docSnap.id, docSnap.data()));
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      });
+
+      if (publicNotifDot.style.display !== "none"){ setTimeout(()=>{ publicNotifDot.style.display = "none"; }, 3000); }
+      // ensure send button sends to public
+      sendBtn.onclick = sendMessagePublic;
+    }
+    publicChatBtn.addEventListener("click", openPublicChat);
+
+    async function sendMessagePublic(){
+      if(!currentUser) return alert("Connecte-toi");
+      const text = messageInput.value.trim();
+      const file = fileInput.files[0];
+      if(!text && !file) return;
+      let fileUrl=null,fileName=null,isImage=false;
+      try{
+        if (file){
+          const up = await uploadToCloudinary(file);
+          fileUrl = up.url; isImage = up.resource_type === "image" || file.type.startsWith("image/"); fileName = file.name;
+        }
+        const userSnap = await getDoc(doc(db,"users",currentUser.uid));
+        const username = userSnap.exists() ? userSnap.data().username : "Anonyme";
+        await addDoc(collection(db,"messages"), {
+          sender: currentUser.uid,
+          username,
+          text: text || "",
+          fileUrl: fileUrl || null,
+          fileName: fileName || null,
+          isImage: !!isImage,
+          createdAt: Date.now(),
+          timestamp: serverTimestamp()
+        });
+        messageInput.value = ""; fileInput.value = "";
+      } catch(e){ console.error(e); alert("Erreur envoi message public"); }
+    }
+
+    function renderPublicMessage(docId, msg){
+      const div = document.createElement("div");
+      div.className = "message " + (msg.sender === (currentUser && currentUser.uid) ? "me" : "other");
+      const meta = document.createElement("div"); meta.className="meta";
+      meta.textContent = `${msg.username || "Anonyme"} • ${readableTime(msg.timestamp || msg.createdAt)}`;
+      div.appendChild(meta);
+      if (msg.text) { const p = document.createElement("div"); p.textContent = msg.text; div.appendChild(p); }
+      if (msg.fileUrl) {
+        if (msg.isImage) { const img = document.createElement("img"); img.src = msg.fileUrl; img.className="file-thumb"; img.style.maxWidth="280px"; img.style.marginTop="8px"; img.style.borderRadius="6px"; div.appendChild(img); }
+        else { const a = document.createElement("a"); a.href = msg.fileUrl; a.target="_blank"; a.textContent = msg.fileName || "Télécharger"; div.appendChild(a); }
+      }
+      if (currentUser && msg.sender === currentUser.uid){
+        const delBtn = document.createElement("button"); delBtn.className="del-btn"; delBtn.innerText="🗑️";
+        delBtn.onclick = async (e)=>{ e.stopPropagation(); if(!confirm("Supprimer ce message ?")) return; await deleteDoc(doc(db,"messages",docId)).catch(()=>{}); div.remove(); };
+        div.appendChild(delBtn);
+      }
+      messagesDiv.appendChild(div);
+    }
+
+    // ---------------- Public unread listener ----------------
+    function startListenPublicUnread(){
+      if (!currentUser) return;
+      if (publicUnreadUnsub){ publicUnreadUnsub(); publicUnreadUnsub=null; }
+      const q = query(collection(db,"messages"), orderBy("createdAt","desc"), limit(1));
+      publicUnreadUnsub = onSnapshot(q, async (snap)=>{
+        try{
+          if (!snap.empty){
+            const latest = snap.docs[0].data();
+            const userSnap = await getDoc(doc(db,"users",currentUser.uid));
+            const lastSeenPublic = userSnap.exists() ? (userSnap.data().lastSeenPublic || 0) : 0;
+            if ((latest.createdAt || 0) > lastSeenPublic) {
+              publicNotifDot.style.display = "inline-block";
+              if (currentChat === "public") {
+                const node = showTransientNotification("Nouveau message public", "#1976d2", 3000);
+                setTimeout(()=>{ publicNotifDot.style.display = "none"; }, 3000);
+              } else {
+                showTransientNotification("Nouveau message public", "#1976d2", 5000);
+              }
+            } else {
+              publicNotifDot.style.display = "none";
+            }
+          } else {
+            publicNotifDot.style.display = "none";
+          }
+        } catch(err){ console.error("startListenPublicUnread error:", err); }
+      });
+    }
+
+    // ---------------- Private chat ----------------
+    function openPrivateChat(friendId, friendName){
+      if(!currentUser) return alert("Connecte-toi");
+      currentChat = "private";
+      currentPrivateFriend = friendId;
+      chatTitle.textContent = "Chat avec " + friendName;
+      if (unsubMessages){ unsubMessages(); unsubMessages=null; }
+      messagesDiv.innerHTML = "";
+
+      const chatId = [currentUser.uid, friendId].sort().join("_");
+      const chatRef = doc(db,"privateChats",chatId);
+      unsubMessages = onSnapshot(chatRef, snap=>{
+        messagesDiv.innerHTML = "";
+        if (!snap.exists()) return;
+        const msgs = snap.data().messages || [];
+        msgs.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+        msgs.forEach(m => renderPrivateMessage(m));
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      });
+
+      markPrivateChatAsRead(friendId).catch(()=>{});
+      sendBtn.onclick = async ()=>{
+        if(!currentUser) return alert("Connecte-toi");
+        const text = messageInput.value.trim();
+        const file = fileInput.files[0];
+        if(!text && !file) return;
+        try{
+          let fileUrl=null,fileName=null,isImage=false;
+          if (file){
+            const up = await uploadToCloudinary(file);
+            fileUrl = up.url; isImage = up.resource_type === "image" || file.type.startsWith("image/"); fileName = file.name;
+          }
+          const userSnap = await getDoc(doc(db,"users",currentUser.uid));
+          const username = userSnap.exists() ? userSnap.data().username : "Anonyme";
+          const msg = { msgId: genId(), sender: currentUser.uid, username, text: text||"", fileUrl: fileUrl||null, fileName: fileName||null, isImage: !!isImage, createdAt: Date.now(), unreadFor: [friendId] };
+          try { await updateDoc(chatRef, { messages: arrayUnion(msg), members: arrayUnion(currentUser.uid, friendId) }); }
+          catch(err){ await setDoc(chatRef, { members: [currentUser.uid, friendId], messages: [msg] }); }
+          messageInput.value=""; fileInput.value="";
+        } catch(e){ console.error(e); alert("Erreur envoi message privé"); }
+      };
+    }
+
+    function renderPrivateMessage(msg){
+      const div = document.createElement("div");
+      div.className = "message " + (msg.sender === (currentUser && currentUser.uid) ? "me" : "other");
+      const meta = document.createElement("div"); meta.className="meta";
+      meta.textContent = `${msg.username || "Anonyme"} • ${readableTime(msg.createdAt)}`;
+      div.appendChild(meta);
+      if (msg.text) { const p = document.createElement("div"); p.textContent = msg.text; div.appendChild(p); }
+      if (msg.fileUrl) {
+        if (msg.isImage) { const img = document.createElement("img"); img.src = msg.fileUrl; img.style.maxWidth="280px"; img.style.marginTop="8px"; img.style.borderRadius="6px"; div.appendChild(img); }
+        else { const a = document.createElement("a"); a.href = msg.fileUrl; a.target="_blank"; a.textContent = msg.fileName || "Télécharger"; div.appendChild(a); }
+      }
+      if (currentUser && msg.sender === currentUser.uid){
+        const delBtn = document.createElement("button"); delBtn.className="del-btn"; delBtn.innerText="🗑️";
+        delBtn.onclick = async (e)=>{ e.stopPropagation(); if(!confirm("Supprimer ce message ?")) return; const chatId = [currentUser.uid, currentPrivateFriend].sort().join("_"); const chatRef = doc(db,"privateChats",chatId); const snap = await getDoc(chatRef); if(!snap.exists()) return; const updated = (snap.data().messages||[]).filter(m=>m.msgId!==msg.msgId); await updateDoc(chatRef,{ messages: updated }); div.remove(); };
+        div.appendChild(delBtn);
+      } else {
+        if (Array.isArray(msg.unreadFor) && msg.unreadFor.includes(currentUser.uid)){
+          const badge = document.createElement("span"); badge.style.background="#ff3b30";badge.style.color="#fff";badge.style.padding="2px 6px";badge.style.borderRadius="8px";badge.style.fontSize="12px";badge.style.marginLeft="8px"; badge.textContent="Nouveau";
+          meta.appendChild(badge);
+        }
+      }
+      messagesDiv.appendChild(div);
+    }
+
+    async function markPrivateChatAsRead(friendId){
+      if(!currentUser) return;
+      const chatId = [currentUser.uid, friendId].sort().join("_");
+      const chatRef = doc(db,"privateChats",chatId);
+      try{
+        const snap = await getDoc(chatRef);
+        if(!snap.exists()) return;
+        const msgs = snap.data().messages || [];
+        let changed=false;
+        const updated = msgs.map(m => {
+          if (Array.isArray(m.unreadFor) && m.unreadFor.includes(currentUser.uid)) { changed=true; return {...m, unreadFor:m.unreadFor.filter(u=>u!==currentUser.uid)}; }
+          return m;
+        });
+        if (changed) await updateDoc(chatRef, { messages: updated });
+      } catch(e){ console.error(e); }
+    }
+
+    // ---------------- Profile modal ----------------
+    async function openProfileModal(userId){
+      try{
+        const snap = await getDoc(doc(db,"users",userId));
+        if(!snap.exists()) return alert("Profil introuvable");
+        const d = snap.data();
+        profilePhoto.src = d.photoURL || "https://via.placeholder.com/100?text=User";
+        profileUsername.textContent = d.username || "Utilisateur";
+        profilePronouns.textContent = d.pronouns || "";
+        profileBio.textContent = d.bio || "";
+        profileOnline.textContent = d.online ? "En ligne" : (d.lastSeen ? "Vu : " + readableTime(d.lastSeen) : "Hors ligne");
+        onlineDot.style.background = d.online ? "limegreen" : "gray";
+        selectedProfileId = userId;
+        profileModal.style.display = "block";
+      } catch(e){ console.error(e); }
+    }
+
+    closeProfileBtn.addEventListener("click", ()=> profileModal.style.display="none");
+    openPrivateChatBtn.addEventListener("click", async ()=>{
+      if(!selectedProfileId) return alert("Choisis un profil");
+      const snap = await getDoc(doc(db,"users",selectedProfileId));
+      const friendName = snap.exists() ? snap.data().username : "Ami";
+      profileModal.style.display="none";
+      openPrivateChat(selectedProfileId, friendName);
+    });
+
+    // ---------------- Suggestions simple ----------------
+    addFriendUsername.addEventListener("input", async ()=>{
+      const qtxt = addFriendUsername.value.trim().toLowerCase();
+      const suggestionsWrapper = document.querySelector("#suggestions .list");
+      suggestionsWrapper.innerHTML = "";
+      if (!qtxt) return;
+      try{
+        const snap = await getDocs(collection(db,"users"));
+        snap.forEach(docSnap=>{
+          const u = docSnap.data();
+          if (docSnap.id === (currentUser && currentUser.uid)) return;
+          if ((u.username || "").toLowerCase().includes(qtxt)){
+            const el = document.createElement("div");
+            el.textContent = `${u.username} ${u.pronouns ? '('+u.pronouns+')' : ''}`;
+            el.style.padding = "8px"; el.style.cursor="pointer";
+            el.addEventListener("click", ()=>{ addFriendUsername.value = u.username; suggestionsWrapper.innerHTML = ""; });
+            suggestionsWrapper.appendChild(el);
+          }
+        });
+      } catch(e){ console.error(e); }
+    });
+
+    document.addEventListener("click", (e)=>{
+      const container = document.querySelector(".search-friend");
+      if (!container || !container.contains(e.target)){ document.querySelector("#suggestions .list").innerHTML = ""; }
+    });
+
+    // ---------------- Fin ----------------
+    // Au chargement initial, afficher login form (défaut)
+    showForm(loginForm);
+  </script>
+</body>
+</html>
